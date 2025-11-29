@@ -5,7 +5,7 @@ Meskipun LayVX mendukung berbagai struktur folder (MVC, ADR, DDD), "mesin" utama
 Tidak peduli apakah Anda menggunakan MVC atau ADR, setiap *request* yang masuk ke aplikasi LayVX melewati jalur yang konsisten:
 
 1.  **Entry Point (`public/index.php`)**:
-    Gerbang utama aplikasi. File ini memuat *Environment Variables* (`.env`) dan mendaftarkan *Autoloader*.
+    Gerbang utama aplikasi. File ini dibuat secara otomatis saat Anda menjalankan perintah `buat:<struktur>`. File ini memuat *Environment Variables* (`.env`) dan mendaftarkan *Autoloader*.
 2.  **Bootstrapping**:
       * **Service Container** diinisialisasi.
       * **Service Providers** (`config/app.php`) dimuat untuk menyiapkan layanan penting seperti Database dan Session.
@@ -45,7 +45,7 @@ class UserController {
 
 ## 3\. Routing System
 
-Routing (`routes/web.php`) adalah peta aplikasi Anda. Karena LayVX mendukung multi-arsitektur, cara Anda mendefinisikan rute bisa bervariasi.
+Routing (`routes/web.php`) adalah peta aplikasi Anda. Karena LayVX mendukung multi-arsitektur, cara Anda mendefinisikan rute bisa bervariasi tergantung preferensi yang dihasilkan oleh *scaffolding*.
 
 ### Gaya Penulisan Rute
 
@@ -55,7 +55,7 @@ Digunakan saat Anda memilih struktur `buat:mvc`. Menggunakan format `Controller@
 ```php
 use App\Core\Route;
 
-Route::get('/user', 'UserController@index');
+Route::get('/', 'HomeController@index');
 Route::post('/user/simpan', 'UserController@store');
 ```
 
@@ -71,7 +71,7 @@ Digunakan untuk struktur `buat:minimal` atau logika sederhana.
 
 ```php
 Route::get('/', function() {
-    return "Halo Dunia!";
+    return "Selamat datang di LayVX!";
 });
 ```
 

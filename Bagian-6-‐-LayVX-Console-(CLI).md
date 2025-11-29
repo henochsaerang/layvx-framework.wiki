@@ -1,130 +1,251 @@
-LayVX hadir dengan alat bantu baris perintah (*Command Line Interface*) yang disebut **LayVX Console**. Alat ini dirancang untuk mempercepat alur kerja pengembangan Anda dengan mengotomatisasi tugas-tugas berulang, seperti membuat file, menjalankan server, atau mengelola database.
+LayVX Console adalah antarmuka baris perintah (*Command Line Interface*) yang menjadi pusat kendali pengembangan aplikasi Anda. Tool ini tidak hanya mempercepat pembuatan file, tetapi juga memegang kendali penuh atas arsitektur proyek Anda melalui fitur *Dynamic Scaffolding*.
+
+
 
 ## 1\. Cara Penggunaan
 
-Jika Anda menggunakan Windows dan telah menginstal LayVX dengan benar, Anda dapat menjalankan perintah langsung dari terminal (Command Prompt, PowerShell, atau Git Bash) di dalam folder proyek Anda.
+
+
+Anda dapat menjalankan perintah langsung dari terminal (Command Prompt, PowerShell, atau Git Bash) di dalam folder root proyek Anda.
+
+
 
 **Sintaks Dasar:**
 
+
+
 ```bash
-layvx <perintah> [argumen] [opsi]
+
+layvx <perintah> [argumen]
+
 ```
 
-> **Catatan:** Tidak perlu mengetik `php` di depannya. LayVX menyediakan *wrapper* cerdas yang memudahkan pengetikan perintah.
 
-Untuk melihat daftar semua perintah yang tersedia, cukup ketik:
+
+> **Catatan:** Tidak perlu mengetik `php` di depannya. Cukup ketik `layvx` diikuti nama perintah.
+
+
+
+Untuk melihat daftar bantuan semua perintah yang tersedia:
+
+
 
 ```bash
+
 layvx help
+
 ```
 
-## 2\. Generator Code (Membuat File)
 
-Jangan membuang waktu menyalin-tempel file untuk membuat class baru. Gunakan perintah generator berikut:
 
-### Membuat Controller
+## 2\. Manajemen Struktur Proyek (Dynamic Scaffolding)
 
-Membuat file Controller baru di `app/Controllers`.
+
+
+Ini adalah fitur *flagship* LayVX. Sekumpulan perintah ini memungkinkan Anda membangun atau menghapus fondasi arsitektur aplikasi secara instan.
+
+
+
+### Membangun Struktur (Install)
+
+
+
+Gunakan perintah ini saat inisialisasi proyek baru untuk membuat folder dan file *boilerplate* (`index.php`, `routes`, dll).
+
+
+
+| Perintah | Arsitektur | Keterangan |
+
+| :--- | :--- | :--- |
+
+| `layvx buat:mvc` | **MVC** | Struktur standar (Controllers, Models, Views). |
+
+| `layvx buat:adr` | **ADR** | Struktur modern (Actions, Domain, Responders). |
+
+| `layvx buat:ddd` | **DDD** | Struktur kompleks (Domain, Application, Infrastructure). |
+
+| `layvx buat:minimal` | **Minimal** | Struktur dasar tanpa folder tambahan (Microservices). |
+
+
+
+### Menghapus Struktur (Uninstall)
+
+
+
+Jika Anda ingin berganti arsitektur atau mereset proyek, gunakan perintah hapus yang sesuai.
+
+
+
+> **PERINGATAN:** Perintah ini **MENGHAPUS** folder kode (`app/Controllers`, `views`, dll) dan file utama (`index.php`). Gunakan dengan hati-hati\!
+
+
+
+  * `layvx buat:hapus_mvc`
+
+  * `layvx buat:hapus_adr`
+
+  * `layvx buat:hapus_ddd`
+
+  * `layvx buat:hapus_minimal`
+
+
+
+**Contoh Skenario Ganti Arsitektur:**
+
+*"Saya ingin ganti dari MVC ke ADR."*
+
+
+
+1.  Jalankan `layvx buat:hapus_mvc` (Membersihkan MVC).
+
+2.  Jalankan `layvx buat:adr` (Menginstal ADR).
+
+
+
+## 3\. Generator Kode
+
+
+
+Perintah untuk membuat file baru secara otomatis sesuai standar penamaan LayVX.
+
+
+
+### Controller & Logika
+
+
+
+  * **`layvx buat:controller <Nama>`**
+
+    Membuat file Controller baru.
+
+
+
+      * *Lokasi:* `app/Controllers/`
+
+      * *Catatan:* Terutama digunakan dalam struktur MVC.
+
+
+
+  * **`layvx buat:middleware <Nama>`**
+
+    Membuat file Middleware baru.
+
+
+
+      * *Lokasi:* `app/Middleware/`
+
+
+
+### Database & Model
+
+
+
+  * **`layvx buat:model <Nama> [-t]`**
+
+    Membuat file Model. Gunakan opsi `-t` untuk membuat file migrasi tabelnya sekaligus.
+
+
+
+      * *Lokasi Default:* `app/Models/` (Bisa dipindahkan manual ke `Domain` jika pakai ADR/DDD).
+
+
+
+  * **`layvx buat:tabel <nama_tabel>`**
+
+    Membuat file migrasi untuk membuat tabel baru.
+
+
+
+      * *Lokasi:* `database/tabel/`
+
+
+
+  * **`layvx buat:hapus_tabel <nama_tabel>`**
+
+    Membuat file migrasi untuk menghapus (*drop*) tabel.
+
+
+
+### Tampilan (View)
+
+
+
+  * **`layvx buat:view <nama.view>`**
+
+    Membuat file view baru dengan dukungan notasi titik.
+
+      * *Contoh:* `layvx buat:view auth.login` -\> `views/auth/login.php`
+
+
+
+## 4\. Utilitas & Server
+
+
+
+Perintah pendukung operasional aplikasi.
+
+
+
+### Menjalankan Server
+
+
+
+Menjalankan server pengembangan internal PHP. Tidak perlu konfigurasi Apache/Nginx untuk pengembangan lokal.
+
+
 
 ```bash
-layvx buat:controller User
-```
 
-*Hasil:* `app/Controllers/UserController.php` (Nama otomatis disesuaikan menjadi PascalCase dan ditambahkan akhiran 'Controller').
-
-### Membuat Model
-
-Membuat file Model baru di `app/Models`.
-
-```bash
-# Membuat Model saja
-layvx buat:model Produk
-
-# Membuat Model DAN file Migrasi tabelnya (-t)
-layvx buat:model Produk -t
-```
-
-*Hasil:* `app/Models/Produk.php` (dan file migrasi jika opsi `-t` digunakan).
-
-### Membuat View
-
-Membuat file View kosong di folder `views`. Mendukung notasi titik untuk sub-folder.
-
-```bash
-layvx buat:view admin.dashboard
-```
-
-*Hasil:* `views/admin/dashboard.php`.
-
-### Membuat Middleware
-
-Membuat kerangka Middleware baru di `app/Middleware`.
-
-```bash
-layvx buat:middleware AuthMiddleware
-```
-
-*Hasil:* `app/Middleware/AuthMiddleware.php`.
-
-## 3\. Manajemen Database
-
-Perintah untuk mengelola skema database Anda.
-
-### Membuat Migrasi Tabel
-
-Membuat file migrasi baru di `database/tabel` untuk membuat (`create`) atau menghapus (`drop`) tabel.
-
-```bash
-# Untuk membuat tabel baru
-layvx buat:tabel users
-
-# Untuk membuat migrasi penghapusan tabel
-layvx buat:hapus_tabel users
-```
-
-### Menjalankan Migrasi
-
-Mengeksekusi file migrasi yang belum dijalankan (pending) ke database.
-
-```bash
-layvx migrasi
-```
-
-Perintah ini akan membaca folder `database/tabel`, membandingkannya dengan tabel `migrations` di database, dan hanya menjalankan file yang baru.
-
-## 4\. Utilitas Proyek
-
-Perintah unik untuk mengelola siklus hidup dan struktur proyek LayVX.
-
-### Menjalankan Server Lokal
-
-Cara termudah untuk melihat aplikasi Anda tanpa mengonfigurasi Apache/Nginx.
-
-```bash
 layvx serve
 
-# Menentukan port khusus
+
+
+# Opsi Port Khusus
+
 layvx serve --port=9000
+
 ```
 
-Aplikasi akan dapat diakses di `http://127.0.0.1:8000` (default).
 
-### Self-Healing Structure (Fitur Unik\!)
 
-Fitur andalan LayVX yang memungkinkan perbaikan struktur folder secara otomatis.
+*Akses default: [http://127.0.0.1:8000](http://127.0.0.1:8000)*
 
-  * **`layvx buat:mvc`**: Memindai folder proyek dan membuat folder/file inti (seperti `routes/web.php`, `public/index.php`) jika hilang.
-  * **`layvx buat:reset_mvc`**: **PERINGATAN\!** Perintah ini akan menghapus seluruh folder MVC (`app`, `views`, `routes`, dll) dan membuatnya ulang dari nol. Berguna untuk *factory reset* saat belajar atau memulai proyek bersih.
-  * **`layvx buat:hapus_mvc`**: Menghapus seluruh struktur MVC, menyisakan folder proyek yang hampir kosong.
 
-### Membersihkan Cache
 
-LayVX menyimpan file view yang telah dikompilasi untuk performa. Jika Anda mengubah logika View Compiler atau mengalami masalah tampilan yang "nyangkut", bersihkan cache:
+### Database Migrasi
+
+
+
+Menjalankan (*execute*) file migrasi yang tertunda (*pending*) ke database.
+
+
 
 ```bash
-layvx cache:clear
+
+layvx migrasi
+
 ```
 
+
+
+### Pembersihan Cache
+
+
+
+Menghapus seluruh file *cache* view yang telah dikompilasi untuk mengatasi masalah tampilan yang tidak terupdate.
+
+
+
+```bash
+
+layvx cache:clear
+
+```
+
+
+
 -----
+
+
 
 *Lanjut ke [Bagian 7: Keamanan & Utilities]...*

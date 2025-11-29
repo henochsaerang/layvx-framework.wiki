@@ -1,209 +1,170 @@
-LayVX menyediakan lapisan abstraksi database yang kuat namun ringan. Anda tidak perlu menulis query SQL mentah yang panjang dan rentan; cukup gunakan **Query Builder** atau **Model** yang disediakan untuk berinteraksi dengan database secara ekspresif.
+LayVX menyediakan lapisan abstraksi database yang kuat. Meskipun "mesin" ORM-nya sama, cara Anda mengorganisir dan menggunakan Model akan berbeda tergantung pada arsitektur proyek yang Anda pilih (MVC, ADR, atau DDD).
 
 ## 1\. Koneksi Database
 
-Koneksi database diatur secara terpusat di file `.env`. LayVX menggunakan **PDO (PHP Data Objects)** di balik layar, yang menjamin keamanan dari serangan *SQL Injection*.
+Apa pun arsitektur yang Anda gunakan, koneksi database tetap diatur secara terpusat di file `.env`. LayVX menggunakan **PDO (PHP Data Objects)** untuk keamanan dan kompatibilitas universal.
 
 Pastikan konfigurasi di `.env` sudah benar:
 
 ```ini
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
-DB_PORT=3306
 DB_DATABASE=nama_database_anda
 DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Framework secara otomatis membuat koneksi *singleton* yang bisa diakses via `App\Core\App::getContainer()->resolve(PDO::class)` atau melalui helper model.
+## 2\. Manajemen Model per Arsitektur
 
-## 2\. Migrasi Database (Migrations)
+Secara *default*, perintah CLI `layvx buat:model` akan menyimpan file di `app/Models`. Namun, di LayVX, Anda bebas memindahkan file ini sesuai dengan pola arsitektur Anda.
 
-Migrasi adalah seperti "version control" untuk database Anda. Alih-alih membuat tabel secara manual di phpMyAdmin, Anda mendefinisikannya dalam kode PHP.
+### A. Pola MVC (Standar)
 
-### Membuat File Migrasi
+Tidak ada perubahan yang diperlukan.
 
-Gunakan CLI untuk membuat file migrasi baru:
+  * **Lokasi:** `app/Models/User.php`
+  * **Namespace:** `App\Models`
+  * **Penggunaan:** Dipanggil langsung di Controller.
+
+### B. Pola ADR (Action-Domain-Responder)
+
+Dalam ADR, Model adalah bagian dari **Domain**.
+
+  * **Rekomendasi Lokasi:** Pindahkan file model ke folder `app/Domain`.
+  * **Perubahan Namespace:** Anda **wajib** mengubah namespace di dalam file Model setelah memindahkannya.
+    ```php
+    // Dari: namespace App\Models;
+    namespace App\Domain; // Ubah menjadi ini
+
+    use App\Core\Model;
+
+    class User extends Model { ... }
+    ```
+
+### C. Pola DDD (Domain-Driven Design)
+
+Dalam DDD, Model LayVX bertindak sebagai *Entity* sekaligus *Active Record*.
+
+  * **Rekomendasi Lokasi:** `app/Domain/Entities/User.php` atau `app/Infrastructure/Persistence/User.php`.
+  * **Strategi:** Karena Model LayVX menyatu dengan database (Active Record), jika Anda ingin DDD murni, Anda mungkin perlu memisahkan *Interface* di Domain dan implementasi Model di Infrastructure. Namun untuk pragmatisme, menyimpannya di `app/Domain` sudah cukup.
+
+### D. Pola Minimal
+
+Untuk proyek kecil, Anda bahkan tidak wajib membuat class Model. Anda bisa menggunakan *Query Builder* mentah langsung di rute.
+
+-----
+
+## 3\. Membuat Model & Migrasi
+
+Gunakan perintah generator untuk membuat kerangka dasar:
 
 ```bash
-# Membuat tabel baru
-layvx buat:tabel users
-
-# Membuat file untuk menghapus tabel (rollback)
-layvx buat:hapus_tabel users
+# Membuat Model dan File Migrasi (-t)
+layvx buat:model Produk -t
 ```
 
-File migrasi akan dibuat di direktori `database/tabel/`.
+> **Tips:** Jika Anda menggunakan ADR/DDD, setelah file dibuat di `app/Models`, segera pindahkan ke folder yang sesuai dan perbarui baris `namespace` di file tersebut.
 
-### Schema Builder
+## 4\. Migrasi Database (Schema Builder)
 
-LayVX menyediakan helper `col()` yang intuitif untuk mendefinisikan kolom tabel.
+Migrasi disimpan di `database/tabel/` dan tidak terikat pada struktur folder `app/`. Ini memudahkan pengelolaan skema database yang konsisten.
 
-**Contoh Migrasi (`CreateUsersTable`):**
+**Contoh Definisi Tabel (dengan Helper `col()`):**
 
 ```php
 public function up() {
     $this->createTable('users', [
-        col('id')->id(), // Primary Key Auto Increment
+        col('id')->id(), 
         col('username')->string(100)->notNullable()->unique(),
-        col('email')->string(150)->notNullable()->unique(),
-        col('password')->string(255)->notNullable(),
         col('role')->enum(['admin', 'user'])->default('user'),
-        col('bio')->text()->nullable(),
-        timestamps(), // Helper otomatis untuk created_at & updated_at
+        timestamps(),
     ]);
 }
 ```
 
-### Menjalankan Migrasi
-
-Untuk menerapkan perubahan ke database, jalankan:
+Jalankan migrasi dengan:
 
 ```bash
 layvx migrasi
 ```
 
-Perintah ini akan mengeksekusi semua file migrasi yang belum pernah dijalankan sebelumnya.
+## 5\. Query Builder (CRUD)
 
-## 3\. Model & ORM
-
-Model adalah representasi PHP dari tabel database Anda.
-
-### Membuat Model
-
-Gunakan perintah generator untuk membuat class Model baru:
-
-```bash
-# Membuat Model saja
-layvx buat:model Produk
-
-# Membuat Model sekaligus file Migrasinya (-t)
-layvx buat:model Produk -t
-```
-
-Secara default, file model akan dibuat di `app/Models/Produk.php`.
-
-> **Catatan Arsitektur:** Jika Anda menggunakan struktur **ADR** atau **DDD**, Anda mungkin perlu memindahkan file Model ini ke folder `app/Domain` secara manual dan menyesuaikan *namespace*-nya.
-
-### Konfigurasi Model
-
-Secara default, LayVX menganggap nama tabel adalah bentuk jamak bahasa Inggris (plural) dari nama model (contoh: Model `User` -\> tabel `users`). Anda bisa mengubahnya:
-
-```php
-namespace App\Models;
-use App\Core\Model;
-
-class Produk extends Model {
-    // Override nama tabel jika tidak mengikuti konvensi
-    protected static $table = 'daftar_produk'; 
-
-    // Kolom yang boleh diisi (Mass Assignment)
-    protected static $fillable = ['nama', 'harga', 'stok'];
-}
-```
-
-## 4\. Query Builder (CRUD)
-
-Anda tidak perlu menulis `SELECT * FROM ...`. Gunakan metode fasih (*fluent interface*) dari Model.
+Cara Anda memanggil data tetap sama di semua arsitektur, yang berbeda hanyalah `use` statement-nya (tergantung namespace Anda).
 
 ### Mengambil Data (Read)
 
 ```php
+// Jika MVC: use App\Models\User;
+// Jika ADR: use App\Domain\User;
+
 // Ambil semua data
 $users = User::all();
 
-// Ambil satu data berdasarkan ID
-$user = User::find(1);
-
-// Query dengan filter (WHERE)
-$admin = User::where('role', 'admin')->get();
-
-// Chaining method kompleks
-$activeUsers = User::query()
-    ->where('is_active', 1)
-    ->orderBy('created_at', 'DESC')
-    ->limit(10)
-    ->get();
+// Query Fluent
+$admin = User::where('role', 'admin')
+             ->orderBy('created_at', 'DESC')
+             ->first();
 ```
 
-### Menambah & Mengubah Data (Create & Update)
+### Menambah & Update
 
 ```php
-// Tambah data baru (Mass Assignment)
+// Create
 User::create([
     'username' => 'henoch',
-    'email' => 'henoch@unima.ac.id',
-    'password' => password_hash('rahasia', PASSWORD_BCRYPT)
+    'role' => 'admin'
 ]);
 
-// Update data via static method
+// Update
 User::update(1, ['username' => 'henoch_baru']);
-
-// Update banyak data sekaligus
-User::updateWhere('role', 'guest', ['status' => 'inactive']);
 ```
 
-### Menghapus Data (Delete)
+## 6\. Relasi Antar Model (Relationships)
 
-```php
-User::delete(1); // Hapus user dengan ID 1
-```
+Fitur unik LayVX adalah penggunaan istilah **Bahasa Indonesia** untuk mendefinisikan relasi. Ini berlaku di semua arsitektur.
 
-## 5\. Relasi Antar Model (Relationships)
+Definisikan relasi di dalam method statis `defineRelationships`.
 
-Ini adalah fitur unik LayVX. Kami menggunakan istilah **Bahasa Indonesia** untuk mendefinisikan hubungan antar tabel, dan definisinya dilakukan secara statis agar lebih hemat memori.
-
-### Definisi Relasi
-
-Tambahkan method `defineRelationships` di dalam Model Anda.
+### Jenis-Jenis Relasi
 
 **1. Satu Ke Banyak (One to Many)**
-Contoh: Satu `Dosen` memiliki banyak `Mahasiswa`.
+*Contoh: Satu `Dosen` punya banyak `Mahasiswa`.*
 
 ```php
-// Di model Dosen.php
 protected static function defineRelationships() {
-    static::SatuKeBanyak('mahasiswa', Mahasiswa::class);
+    // Parameter ke-2 adalah Nama Class Model Lawan
+    static::SatuKeBanyak('mahasiswa', \App\Domain\Mahasiswa::class);
 }
 ```
 
+*Perhatikan: Jika menggunakan ADR/DDD, pastikan Anda menulis namespace lengkap model lawan (misal `\App\Domain\Mahasiswa::class`).*
+
 **2. Banyak Ke Satu (Many to One)**
-Contoh: Banyak `Mahasiswa` dimiliki oleh satu `Dosen` (pembimbing).
+*Contoh: `Mahasiswa` dimiliki satu `Dosen`.*
 
 ```php
-// Di model Mahasiswa.php
 protected static function defineRelationships() {
-    static::BanyakKeSatu('dosen', Dosen::class);
+    static::BanyakKeSatu('dosen', \App\Domain\Dosen::class);
 }
 ```
 
 **3. Banyak Ke Banyak (Many to Many)**
-Contoh: `Mahasiswa` mengambil banyak `Matakuliah`.
+*Contoh: `Mahasiswa` mengambil banyak `Matakuliah`.*
 
 ```php
-// Di model Mahasiswa.php
 protected static function defineRelationships() {
-    // Parameter ke-3 (nama tabel pivot) opsional jika mengikuti konvensi abjad
-    static::BanyakKeBanyak('matakuliah', Matakuliah::class, 'mahasiswa_matakuliah');
+    static::BanyakKeBanyak('matakuliah', Matakuliah::class, 'pivot_mhs_mk');
 }
 ```
 
-### Menggunakan Relasi (Eager Loading)
+### Eager Loading (Optimasi Query)
 
-Untuk menghindari masalah N+1 Query (query berulang-ulang dalam loop), gunakan method `with()`:
+Untuk performa tinggi, gunakan `with()` agar database tidak dipanggil berulang-ulang (*N+1 Problem*).
 
 ```php
-// Ambil semua dosen beserta data mahasiswanya dalam satu proses efisien
+// Mengambil Dosen beserta Mahasiswanya dalam 1 query efisien
 $dosen = Dosen::with('mahasiswa')->get();
-
-foreach ($dosen as $d) {
-    echo $d->nama;
-    // Mengakses relasi yang sudah di-load
-    // Perhatikan: relasi diakses lewat properti relationships
-    foreach ($d->relationships['mahasiswa'] as $mhs) {
-        echo " - " . $mhs->nama;
-    }
-}
 ```
 
 -----

@@ -1,101 +1,107 @@
-Memahami bagaimana LayVX bekerja di balik layar akan membuat Anda menjadi pengembang yang lebih efektif. Meskipun framework ini ringkas, arsitekturnya mengikuti standar industri yang kuat.
+Meskipun LayVX mendukung berbagai struktur folder (MVC, ADR, DDD), "mesin" utama yang menggerakkannya tetap sama. Memahami inti framework ini akan memudahkan Anda beradaptasi dengan arsitektur apa pun yang Anda pilih.
 
 ## 1\. Siklus Hidup Request (Request Lifecycle)
 
-Setiap kali seseorang membuka aplikasi Anda di browser, serangkaian langkah sistematis terjadi. Inilah perjalanan sebuah *Request* di LayVX:
+Tidak peduli apakah Anda menggunakan MVC atau ADR, setiap *request* yang masuk ke aplikasi LayVX melewati jalur yang konsisten:
 
-1.  **Entry Point (`public/index.php`)**: Semua request diarahkan ke file ini oleh server (via `.htaccess`). File ini memuat *autoloader* dan memulai aplikasi.
+1.  **Entry Point (`public/index.php`)**:
+    Gerbang utama aplikasi. File ini memuat *Environment Variables* (`.env`) dan mendaftarkan *Autoloader*.
 2.  **Bootstrapping**:
-      * Memuat variabel lingkungan dari `.env` menggunakan `App\Core\Env`.
-      * Membuat `Service Container` dan mendaftarkan `Service Providers` (seperti koneksi Database).
-      * Mendaftarkan *Error Handler* global.
+      * **Service Container** diinisialisasi.
+      * **Service Providers** (`config/app.php`) dimuat untuk menyiapkan layanan penting seperti Database dan Session.
 3.  **Kernel Handling**:
-      * `Request` ditangkap dan dikirim ke `App\Core\Kernel`.
-      * Kernel memeriksa rute yang cocok melalui `Router`.
-4.  **Middleware Pipeline**: Jika rute memiliki middleware (misal: pengecekan login), request akan disaring terlebih dahulu.
-5.  **Controller Action**: Jika lolos, method di Controller yang sesuai akan dijalankan.
-6.  **Response**: Controller mengembalikan objek `Response` (biasanya berupa View HTML atau JSON), yang kemudian dikirim kembali ke browser pengguna.
+      * Request dikirim ke `App\Core\Kernel`.
+      * Kernel memindai **Router** untuk menemukan rute yang cocok dengan URL.
+4.  **Middleware Pipeline**:
+    Sebelum mencapai logika utama, request disaring melalui lapisan Middleware (misal: CSRF Protection atau Auth).
+5.  **Execution (Perbedaan Arsitektur)**:
+      * **MVC**: Router memanggil **Controller**.
+      * **ADR**: Router memanggil **Action**.
+      * **Minimal**: Router mengeksekusi **Closure** (Fungsi anonim).
+6.  **Response**:
+    Hasil eksekusi dikonversi menjadi objek `Response` dan dikirim kembali ke browser.
 
 ## 2\. Service Container
 
-LayVX menggunakan pola **Dependency Injection Container** yang kuat di `App\Core\Container`. Ini adalah "kotak ajaib" yang mengelola dependensi kelas Anda.
+LayVX menggunakan **Dependency Injection Container** (`App\Core\Container`) untuk mengelola ketergantungan class secara otomatis.
 
 ### Cara Kerja
 
-Anda tidak perlu repot membuat objek secara manual dengan `new ClassName()`. Jika Controller Anda membutuhkan class lain (misalnya `Request` atau `PDO`), cukup tuliskan di konstruktor atau method, dan LayVX akan menyuntikkannya otomatis (*Auto-wiring*).
-
-**Contoh Manual Binding (di ServiceProvider):**
+Anda tidak perlu melakukan `new Database()` secara manual. Cukup beri *type-hint* pada constructor class Anda, dan LayVX akan menyuntikkannya.
 
 ```php
-// Mengikat interface ke implementasi konkret
-$this->container->bind('App\Core\UserInterface', 'App\Core\UserRepository');
+use App\Core\Request;
+use PDO;
 
-// Mengikat Singleton (hanya dibuat satu kali)
-$this->container->singleton(PDO::class, function() {
-    return new PDO(...);
-});
+class UserController {
+    protected $db;
+
+    // LayVX otomatis menyuntikkan koneksi Database dan Request saat class ini dipanggil
+    public function __construct(PDO $db, Request $request) {
+        $this->db = $db;
+    }
+}
 ```
 
-**Cara Mengakses Container:**
-Anda bisa mengakses container dari mana saja menggunakan facade statis:
+## 3\. Routing System
 
-```php
-$container = \App\Core\App::getContainer();
-$db = $container->resolve(PDO::class);
-```
+Routing (`routes/web.php`) adalah peta aplikasi Anda. Karena LayVX mendukung multi-arsitektur, cara Anda mendefinisikan rute bisa bervariasi.
 
-## 3\. Service Providers
+### Gaya Penulisan Rute
 
-Service Provider adalah tempat sentral untuk melakukan konfigurasi aplikasi saat *booting*. File utamanya adalah `App\Providers\AppServiceProvider.php`.
-
-Di sinilah Anda mendaftarkan binding ke Service Container. Framework LayVX secara otomatis memuat provider yang terdaftar di `config/app.php`.
-
-## 4\. Routing System
-
-Routing di LayVX bertugas menghubungkan URL dengan logika kode Anda. Definisi rute disimpan di `routes/web.php`.
-
-### Definisi Dasar
-
-Gunakan class `Route` untuk mendefinisikan rute:
+**1. Gaya MVC (Controller String)**
+Digunakan saat Anda memilih struktur `buat:mvc`. Menggunakan format `Controller@method`.
 
 ```php
 use App\Core\Route;
 
-// GET Request
+Route::get('/user', 'UserController@index');
+Route::post('/user/simpan', 'UserController@store');
+```
+
+**2. Gaya ADR (Invokeable Class)**
+Digunakan saat Anda memilih struktur `buat:adr`. Karena *Action* biasanya hanya memiliki satu tugas, Anda bisa memanggil nama class-nya saja (asumsi class tersebut memiliki method `__invoke`).
+
+```php
+Route::get('/profile', 'ShowProfileAction');
+```
+
+**3. Gaya Minimal (Closure)**
+Digunakan untuk struktur `buat:minimal` atau logika sederhana.
+
+```php
 Route::get('/', function() {
-    return 'Halo Dunia!';
-});
-
-// Mengarah ke Controller
-Route::get('/profil', ['ProfilController', 'index']);
-
-// POST Request
-Route::post('/simpan', ['ProfilController', 'store']);
-```
-
-### Parameter Rute
-
-Anda bisa menangkap segmen URL dinamis menggunakan kurung kurawal `{}`. Nilai ini akan diteruskan ke parameter fungsi Anda.
-
-```php
-// URL: /user/42
-Route::get('/user/{id}', function($id) {
-    return "User ID: " . $id;
+    return "Halo Dunia!";
 });
 ```
 
-### Route Groups & Middleware
+## 4\. Struktur Folder & Peranannya
 
-Anda dapat mengelompokkan rute untuk menerapkan atribut yang sama, seperti middleware:
+LayVX mengorganisir kode Anda berdasarkan "Preset Arsitektur" yang Anda pilih saat instalasi. Berikut adalah panduan fungsi folder untuk masing-masing pola:
 
-```php
-Route::group(['middleware' => 'auth'], function($router) {
-    $router->get('/dashboard', ['DashboardController', 'index']);
-    $router->get('/settings', ['SettingsController', 'index']);
-});
-```
+### A. Pola MVC (Model-View-Controller)
 
-Dalam contoh di atas, `/dashboard` dan `/settings` hanya bisa diakses jika melewati middleware `auth`.
+Struktur klasik yang memisahkan data, tampilan, dan logika pengendali.
+
+  * **`app/Controllers`**: Menerima input, memproses logika, dan mengembalikan View.
+  * **`app/Models`**: Berinteraksi dengan database.
+  * **`views/`**: Template HTML.
+
+### B. Pola ADR (Action-Domain-Responder)
+
+Pola yang lebih modern, memecah Controller yang "gemuk" menjadi unit-unit kecil.
+
+  * **`app/Actions`**: Logika untuk **satu** endpoint HTTP spesifik (misal: `LoginAction`).
+  * **`app/Domain`**: Logika bisnis inti dan aturan aplikasi.
+  * **`app/Responders`**: Bertugas menyusun respon HTTP (HTML/JSON) agar Action tetap bersih.
+
+### C. Pola DDD (Domain-Driven Design)
+
+Untuk aplikasi kompleks di mana logika bisnis adalah raja.
+
+  * **`app/Domain`**: Entitas, Value Objects, dan logika bisnis murni (bebas dari framework).
+  * **`app/Application`**: Service yang menghubungkan dunia luar dengan Domain.
+  * **`app/Infrastructure`**: Implementasi teknis (Database, API External).
 
 -----
 

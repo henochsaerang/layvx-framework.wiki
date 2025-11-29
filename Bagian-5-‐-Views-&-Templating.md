@@ -1,10 +1,17 @@
-Dalam arsitektur MVC, **View** bertanggung jawab untuk segala hal yang dilihat oleh pengguna. LayVX memisahkan logika aplikasi (Controller) dari logika presentasi (View) secara tegas. File view Anda disimpan di direktori `views/` dan menggunakan ekstensi `.php`.
+Dalam LayVX, **View** bertanggung jawab untuk memisahkan logika aplikasi dari presentasi (HTML). Framework ini dilengkapi dengan **View Compiler** bawaan yang ringan namun ekspresif, terinspirasi dari sintaks Blade, yang mengubah kode template menjadi PHP murni yang dioptimalkan.
 
-LayVX dilengkapi dengan **View Compiler** bawaan yang memungkinkan Anda menulis kode HTML yang bersih, dinamis, dan modular tanpa kerumitan kode PHP native yang berantakan.
+## 1\. Lokasi & Struktur View
 
-## 1\. Membuat View
+Lokasi penyimpanan file view Anda bergantung pada arsitektur yang Anda pilih saat instalasi:
 
-Cara tercepat untuk membuat file view baru adalah menggunakan CLI LayVX.
+  * **MVC & ADR**: Folder `views/` dibuat secara otomatis. Ini adalah tempat standar untuk semua template HTML Anda.
+  * **DDD & Minimal**: Secara default, folder `views/` **tidak dibuat** karena arsitektur ini sering digunakan untuk API (JSON only). Jika Anda ingin menyajikan HTML, silakan buat folder `views/` secara manual di *root* proyek.
+
+Semua file view harus menggunakan ekstensi `.php`.
+
+## 2\. Membuat View
+
+Cara tercepat dan paling rapi untuk membuat view adalah menggunakan CLI.
 
 ### Perintah CLI
 
@@ -12,163 +19,161 @@ Cara tercepat untuk membuat file view baru adalah menggunakan CLI LayVX.
 layvx buat:view profil.index
 ```
 
-Perintah di atas akan membuat file di `views/profil/index.php`. LayVX mendukung **notasi titik (dot notation)**, di mana titik `.` akan diterjemahkan menjadi pemisah folder (garis miring `/`).
+Perintah ini mendukung **notasi titik (dot notation)**.
 
-### Struktur File
+  * Input: `profil.index`
+  * Output: File `views/profil/index.php`
 
-File view yang dibuat secara otomatis akan berisi kerangka dasar yang siap digunakan, termasuk pewarisan layout:
+### Boilerplate Otomatis
+
+File yang dihasilkan akan langsung berisi struktur pewarisan layout agar Anda tidak perlu mengetik ulang kerangka HTML dasar:
 
 ```php
 @extends('layouts.app')
 
 @section('content')
     <h1>Halaman Baru</h1>
-    <p>Ini adalah konten dari view Anda.</p>
+    {{-- Konten Anda di sini --}}
 @endsection
 ```
 
-## 2\. Menampilkan View
+## 3\. Menampilkan View
 
-Untuk menampilkan view kepada pengguna, Anda biasanya mengembalikannya dari dalam Controller atau Route menggunakan helper `Response::view()`.
+Untuk merender view ke browser, kembalikan objek `Response` dari *Controller*, *Action*, atau *Route* Anda.
 
 ```php
 use App\Core\Response;
 
-public function index() {
-    $data = [
-        'nama' => 'Henoch',
-        'hobi' => ['Coding', 'Musik']
-    ];
-    
-    // Memuat view 'home' dan mengirimkan array $data
-    return Response::view('home', $data);
-}
+// Cara 1: Menggunakan Class Response
+return Response::view('home', ['nama' => 'LayVX User']);
+
+// Cara 2: Menggunakan Helper Global (Lebih Ringkas)
+return view('home', ['nama' => 'LayVX User']);
 ```
 
-Data yang dikirimkan akan diekstrak menjadi variabel. Pada contoh di atas, Anda bisa mengakses `$nama` dan `$hobi` langsung di dalam file view.
+Data yang dikirim dalam array (parameter kedua) akan diekstrak menjadi variabel. Contoh di atas membuat variabel `$nama` tersedia di dalam view.
 
-## 3\. Sintaks Templating
+## 4\. Sintaks Templating (View Compiler)
 
-View Compiler LayVX menyediakan sintaks pintas yang ekspresif untuk struktur kontrol PHP umum.
+LayVX menyediakan sintaks pintas (*syntactic sugar*) agar kode view Anda bersih dari tag PHP yang berantakan.
 
 ### Menampilkan Data (Echo)
 
-  * **Aman (Escaped)**: Gunakan kurung kurawal ganda untuk mencegah serangan XSS. Ini setara dengan `htmlspecialchars`.
+  * **Aman (Escaped)**: Mencegah serangan XSS. Sama dengan `htmlspecialchars()`.
 
     ```html
     Halo, {{ $nama }}
     ```
 
-  * **Raw (Unescaped)**: Gunakan tanda seru jika Anda ingin merender HTML mentah (hati-hati dengan input user\!).
+  * **Mentah (Raw)**: Merender HTML apa adanya. Hati-hati menggunakan ini dengan input user\!
 
     ```html
-    {!! $konten_html !!}
+    {!! $konten_html_artikel !!}
     ```
 
 ### Struktur Kontrol
 
-Anda dapat menggunakan direktif berikut untuk menggantikan sintaks PHP yang verbose:
+Gunakan direktif `@` untuk logika alur, tanpa perlu membuka tag `<?php`.
 
-**Kondisional (If Statements):**
+**Kondisional:**
 
 ```html
-@if ($nilai > 90)
-    <p>Luar Biasa!</p>
-@elseif ($nilai > 75)
-    <p>Bagus</p>
+@if ($role == 'admin')
+    <button>Hapus</button>
+@elseif ($role == 'editor')
+    <button>Edit</button>
 @else
-    <p>Cukup</p>
+    <span>Hanya Lihat</span>
 @endif
 ```
 
-**Perulangan (Loops):**
+**Perulangan:**
 
 ```html
 <ul>
     @foreach ($users as $user)
-        <li>{{ $user->nama }}</li>
+        <li>{{ $user->username }}</li>
     @endforeach
 </ul>
-
-{{-- Tersedia juga @for dan @while --}}
 ```
+
+*(Tersedia juga `@for`, `@while`, dan `@end...`)*
 
 ### Komentar
 
-Komentar ini tidak akan muncul di HTML akhir (berbeda dengan komentar HTML \`\`).
+Komentar ini tidak akan dirender ke HTML akhir (klien tidak bisa melihatnya lewat "View Source").
 
 ```html
-{{-- Ini komentar rahasia yang hanya terlihat di kode sumber --}}
+{{-- Ini komentar rahasia untuk developer --}}
 ```
 
-## 4\. Layout & Inheritance
+## 5\. Layout & Inheritance (Pewarisan)
 
-Fitur paling kuat dari View Compiler adalah kemampuan mewarisi layout utama. Ini mencegah Anda mengulang kode header/footer di setiap halaman.
+Fitur ini memungkinkan Anda mendefinisikan kerangka halaman utama (Master Layout) dan menyuntikkan konten yang berbeda-beda dari setiap halaman (Child View).
 
-### Mendefinisikan Layout Utama
+### Langkah 1: Buat Master Layout
 
-Buat file `views/layouts/app.php` (misalnya):
+Buat file `views/layouts/app.php`:
 
 ```html
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Aplikasi Saya</title>
+    <title>Aplikasi LayVX</title>
 </head>
 <body>
-    <nav>Menu Navigasi...</nav>
+    <nav>Menu...</nav>
 
     <div class="container">
-        {{-- Area ini akan diisi oleh child view --}}
+        {{-- Tempat konten halaman akan muncul --}}
         @yield('content')
     </div>
 
-    <footer>Copyright 2025</footer>
+    <footer>Footer...</footer>
 </body>
 </html>
 ```
 
-### Mewarisi Layout (Child View)
+### Langkah 2: Gunakan di Halaman
 
-Di view halaman spesifik Anda, gunakan `@extends` dan `@section`:
+Di file view halaman (misal `views/dashboard.php`):
 
 ```php
 @extends('layouts.app')
 
 @section('content')
-    <h2>Halaman Dashboard</h2>
-    <p>Selamat datang di dashboard!</p>
+    <h2>Dashboard</h2>
+    <p>Selamat datang!</p>
 @endsection
 ```
 
-Saat dirender, konten di dalam `@section('content')` akan disuntikkan ke tempat `@yield('content')` berada di layout utama.
+## 6\. Fitur Keamanan Khusus
 
-## 5\. Keamanan & Helper Khusus
+### CSRF Protection (`@tuama`)
 
-LayVX menyediakan direktif khusus untuk keamanan form.
+Setiap form HTML dengan metode `POST`, `PUT`, atau `DELETE` **wajib** memiliki token keamanan untuk mencegah serangan *Cross-Site Request Forgery*.
 
-### CSRF Protection
-
-Setiap form HTML dengan metode POST **wajib** menyertakan token CSRF untuk keamanan. Gunakan direktif `@tuama` di dalam tag `<form>` Anda:
+Gunakan direktif `@tuama` di dalam form Anda:
 
 ```html
-<form method="POST" action="/simpan">
-    @tuama
+<form method="POST" action="/update">
+    @tuama  {{-- Wajib ada! --}}
+    
     <input type="text" name="data">
     <button type="submit">Kirim</button>
 </form>
 ```
 
-Direktif `@tuama` akan dikompilasi menjadi input hidden berisi token keamanan: `<input type="hidden" name="tuama_token" value="...">`.
+*Compiler akan mengubahnya menjadi input hidden berisi token rahasia.*
 
-## 6\. Aset (CSS & JS)
+## 7\. Caching & Performa
 
-Simpan file aset statis Anda (CSS, JavaScript, Gambar) di dalam folder `public/`.
-Anda bisa memanggilnya di view menggunakan path absolut atau relatif terhadap root web:
+Untuk performa maksimal, LayVX mengompilasi file view `.php` Anda menjadi kode PHP murni dan menyimpannya di folder `storage/framework/views`.
 
-```html
-<link rel="stylesheet" href="/assets/css/style.css">
-<script src="/assets/js/app.js"></script>
+Jika Anda mengubah logika View Compiler atau merasa tampilan tidak berubah meski kode sudah diedit, bersihkan cache dengan perintah:
+
+```bash
+layvx cache:clear
 ```
 
 -----

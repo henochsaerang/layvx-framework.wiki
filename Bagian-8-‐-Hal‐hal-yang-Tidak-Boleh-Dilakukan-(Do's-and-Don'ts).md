@@ -1,115 +1,97 @@
-LayVX dirancang dengan filosofi kesederhanaan, namun memiliki aturan ketat yang harus dipatuhi agar aplikasi berjalan stabil. Bagian ini merangkum "Hukum Besi" yang mencakup batasan sistem dan gaya penulisan kode (*coding style*).
+LayVX memberikan kebebasan arsitektur yang luas, namun kebebasan ini datang dengan tanggung jawab. Bagian ini merangkum "Hukum Besi" yang harus dipatuhi untuk menjaga stabilitas sistem, terutama saat menggunakan fitur Dynamic Scaffolding.
 
-## A. Penulisan Kode (Coding Style)
+A. Manajemen Struktur & Arsitektur (KRITIS!)
+
+Fitur multi-arsitektur LayVX sangat kuat, tetapi juga destruktif jika disalahgunakan.
+
+1. Jangan Mencampuradukkan Perintah Struktur
+
+Dilarang: Menjalankan perintah inisialisasi arsitektur baru di atas proyek yang sudah berjalan dengan arsitektur lain.
+
+Contoh Fatal: Menjalankan layvx buat:adr padahal proyek sedang menggunakan struktur MVC.
+
+Risiko: File boilerplate vital (seperti index.php dan routes/web.php) akan tertimpa paksa. Folder Anda akan menjadi "monster" hibrida (campuran app/Controllers dan app/Actions) yang membingungkan dan rawan error.
+
+Solusi: Jika ingin berganti arsitektur, wajib hapus struktur lama terlebih dahulu menggunakan layvx buat:hapus_<tipe_lama>.
+
+2. Jangan Hapus Folder Struktur Secara Manual
+
+Dilarang: Menghapus folder app/Controllers atau app/Domain secara manual lewat file explorer jika Anda berniat mereset proyek.
+
+Risiko: Anda mungkin meninggalkan file konfigurasi atau cache yang tidak konsisten.
+
+Solusi: Selalu gunakan perintah CLI layvx buat:hapus_<tipe> (misal: buat:hapus_mvc) untuk pembersihan yang aman dan tuntas.
+
+B. Penulisan Kode (Coding Style)
 
 Kesalahan penulisan kode adalah penyebab utama error di LayVX. Perhatikan perbedaan sintaks framework ini dibandingkan framework lain.
 
-### 1\. Jangan Mewarisi Class Controller (No Controller Inheritance)
+3. Jangan Mewarisi Class Controller (No Controller Inheritance)
 
-Berbeda dengan framework lain, Controller di LayVX adalah class mandiri (Plain PHP Class).
+Berbeda dengan framework lain, Controller atau Action di LayVX adalah class mandiri (Plain PHP Class).
 
-  * **Dilarang:** Meng-extend class parent apa pun pada Controller.
-  * **Benar:**
-    ```php
-    namespace App\Controllers;
-    // Tidak ada 'extends Controller'
-    class HomeController {
-        public function index() { ... }
-    }
-    ```
-  * **Salah:**
-    ```php
-    class HomeController extends Controller { ... } // Error: Class not found
-    ```
+Dilarang: Meng-extend class parent apa pun pada Controller/Action.
 
-### 2\. Jangan Definisikan Relasi Model sebagai Method Biasa
+Benar:
 
-Di LayVX, relasi database didefinisikan secara statis di dalam method khusus `defineRelationships`, bukan sebagai method instance yang mengembalikan objek.
+PHP
 
-  * **Dilarang:** Membuat method relasi seperti gaya Eloquent/Laravel (`return $this->hasMany...`).
-  * **Benar:**
-    ```php
-    // app/Models/Dosen.php
-    protected static function defineRelationships() {
-        // Definisikan semua relasi di sini menggunakan helper statis
-        static::SatuKeBanyak('mahasiswa', Mahasiswa::class);
-    }
-    ```
-  * **Salah:**
-    ```php
-    public function mahasiswa() {
-        return $this->hasMany(Mahasiswa::class); // INI TIDAK AKAN BERJALAN
-    }
-    ```
 
-### 3\. Jangan Gunakan `@csrf`, Gunakan `@tuama`
 
-View Compiler LayVX menggunakan terminologi lokal.
+namespace App\Controllers;// Tidak ada 'extends Controller'class HomeController {
 
-  * **Dilarang:** Menggunakan syntax `@csrf` di file View.
-  * **Benar:** Gunakan `@tuama` di dalam form.
-  * **Salah:** `<form> @csrf ... </form>` (Token tidak akan ter-generate).
+    public function index() { ... }
 
-### 4\. Jangan Lupa `Namespace` yang Tepat
+}
 
-LayVX menggunakan standar PSR-4 sederhana via `autoloader.php`.
+Salah: class HomeController extends Controller { ... }
 
-  * **Dilarang:** Membuat class di folder `app/` tanpa namespace `App\...`.
-  * **Aturan:**
-      * File di `app/Controllers` -\> `namespace App\Controllers;`
-      * File di `app/Models` -\> `namespace App\Models;`
-      * File di `app/Middleware` -\> `namespace App\Middleware;`
+4. Perhatikan Namespace saat Memindahkan Model
 
-## B. Konvensi Penamaan (Naming Conventions)
+Jika Anda menggunakan arsitektur ADR atau DDD, Anda sering kali memindahkan Model dari app/Models ke app/Domain.
 
-LayVX mengandalkan pola nama untuk fitur *auto-wiring* dan *auto-discovery*.
+Dilarang: Memindahkan file fisik tanpa mengubah baris namespace di dalam file tersebut.
 
-### 5\. Taati Suffix dan Casing
+Risiko: Autoloader tidak akan menemukan class tersebut (Class Not Found).
 
-  * **Dilarang:**
-      * Membuat Controller tanpa akhiran `Controller` (contoh: `Produk.php` salah).
-      * Membuat nama tabel sembarangan tanpa konfigurasi Model.
-  * **Aturan:**
-      * **Controller:** PascalCase + Suffix `Controller` (e.g., `UserController`).
-      * **Model:** Singular PascalCase (e.g., `User`).
-      * **Tabel Database:** Plural Snake\_case (e.g., `users`).
-      * *Tips: Jika nama tabel Anda berbeda, wajib definisikan `protected static $table = 'nama_tabel';` di Model.*
+Aturan: Jika file ada di app/Domain, namespace harus App\Domain.
 
-## C. Integritas Sistem (System Integrity)
+5. Jangan Definisikan Relasi sebagai Method Biasa
 
-Aturan ini berkaitan dengan menjaga kestabilan *core* framework.
+Relasi database di LayVX didefinisikan secara statis (static) demi efisiensi memori.
 
-### 6\. Jangan Menyentuh Folder `app/Core/`
+Dilarang: Membuat method relasi instans (public function posts() { ... }).
 
-Folder `app/Core` adalah **jantung** dari framework ini (Kernel, Router, ORM, Container).
+Benar: Gunakan method protected static function defineRelationships().
 
-  * **Dilarang:** Mengedit, menghapus, atau memindahkan file di dalam folder ini.
-  * **Risiko:** Aplikasi Anda bisa mati total (*Fatal Error*). Jika framework LayVX mendapat pembaruan, perubahan manual Anda akan tertimpa.
+C. Integritas Sistem (System Integrity)
 
-### 7\. Hati-hati dengan Perintah `buat:reset_mvc`
+6. Jangan Menyentuh Folder app/Core/
 
-Ini adalah tombol "Self-Destruct".
+Folder app/Core adalah jantung framework (Kernel, Router, ORM).
 
-  * **Dilarang:** Menjalankan `layvx buat:reset_mvc` di proyek yang sudah berisi kode kerja.
-  * **Risiko:** Perintah ini **MENGHAPUS** seluruh folder Controllers, Models, Views, Routes, dan Database Migrations, lalu me-reset ke kondisi kosong. Data kode Anda akan hilang permanen.
+Dilarang: Mengedit file di folder ini.
 
-### 8\. Jangan Daftarkan Middleware "Hantu"
+Risiko: Aplikasi mati total. Perubahan Anda akan hilang saat framework di-update.
 
-  * **Dilarang:** Menulis nama class di properti `$globalMiddleware` (di `Kernel.php`) padahal file middleware-nya tidak ada.
-  * **Risiko:** Aplikasi akan *crash* saat booting karena Kernel gagal memuat class.
+7. Jangan Daftarkan Middleware "Hantu"
 
-## D. Keamanan (Security)
+Dilarang: Menulis nama class di $globalMiddleware (file Kernel.php) padahal file fisiknya tidak ada.
 
-### 9\. Jangan Gunakan `APP_ENV=development` di Live Server
+Risiko: Aplikasi crash saat booting.
 
-  * **Dilarang:** Membiarkan mode development aktif saat aplikasi sudah online (Production).
-  * **Risiko:** LayVX menampilkan **Stack Trace** dan potongan kode asli saat error. Ini informasi vital bagi peretas. Selalu ubah ke `production`.
+D. Keamanan (Security)
 
-### 10\. Jangan Lupa Token Form POST
+8. Jangan Gunakan APP_ENV=development di Live Server
 
-  * **Dilarang:** Membuat form HTML dengan method `POST` tanpa `@tuama`.
-  * **Risiko:** Request akan dianggap tidak valid atau rentan serangan CSRF.
+Dilarang: Membiarkan mode debug aktif di server produksi.
 
------
+Risiko: Menampilkan Stack Trace kode asli kepada publik saat terjadi error. Ini celah keamanan fatal.
 
-Dengan mematuhi panduan "Do's and Don'ts" ini, pengalaman pengembangan Anda dengan LayVX akan jauh lebih mulus dan bebas dari *bug* yang tidak perlu.
+9. Jangan Lupa Token Form POST
+
+Dilarang: Membuat form HTML dengan method POST tanpa helper @tuama.
+
+Risiko: Request akan ditolak atau rentan serangan CSRF.
+
+Dengan mematuhi panduan ini, Anda memastikan bahwa fleksibilitas LayVX tidak berubah menjadi kerumitan yang tidak perlu. Selamat berkarya!

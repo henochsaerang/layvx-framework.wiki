@@ -1,102 +1,119 @@
-Setelah memahami filosofi di balik LayVX, langkah selanjutnya adalah menyiapkan lingkungan pengembangan Anda agar framework ini dapat berjalan dengan optimal.
+LayVX menawarkan proses instalasi yang unik. Anda tidak mengunduh struktur folder yang "sudah jadi", melainkan membangunnya sendiri sesuai kebutuhan arsitektur aplikasi Anda.
 
 ## 1\. Persyaratan Sistem
 
-LayVX didesain untuk berjalan di lingkungan PHP standar tanpa memerlukan manajer dependensi yang berat seperti Composer (meskipun kompatibel jika Anda ingin menambahkannya). Pastikan sistem Anda memenuhi syarat berikut:
+LayVX didesain agar ringan dan kompatibel dengan sebagian besar lingkungan server modern.
 
   * **PHP**: Versi 7.4 atau lebih baru (Disarankan PHP 8.0+).
   * **Ekstensi PHP**:
       * `PDO` (Wajib, untuk koneksi database).
-      * `Mbstring` (Disarankan, untuk manipulasi string).
   * **Database**: MySQL atau MariaDB (Driver default yang didukung).
 
 ## 2\. Instalasi Framework
 
-Karena LayVX mengusung konsep *Minimal Setup*, proses instalasinya sedikit berbeda dari framework lain. Anda akan memulai dengan kerangka minimal, lalu "membangun" struktur folder menggunakan CLI.
-
 ### Langkah 1: Clone Repositori
 
-Unduh kode sumber framework ke komputer lokal Anda menggunakan Git:
+Unduh kode sumber (core) framework ke komputer lokal Anda:
 
 ```bash
 git clone https://github.com/henochsaerang/layvx-framework nama-proyek-anda
 cd nama-proyek-anda
 ```
 
-### Langkah 2: Membangun Struktur MVC (Penting\!)
+Saat ini, folder proyek Anda hanya berisi folder `layvx/` (inti framework) dan beberapa file konfigurasi. Struktur aplikasi belum ada.
 
-Saat pertama kali di-*clone*, direktori proyek mungkin terlihat kosong atau hanya berisi folder inti. LayVX memiliki fitur **Self-Healing Structure** untuk membuat semua folder yang diperlukan.
+### Langkah 2: Memilih Arsitektur Proyek (Penting\!)
 
-Jalankan perintah berikut di terminal:
+LayVX menyediakan perintah **Dynamic Scaffolding** untuk membangun struktur folder. Pilih **satu** dari empat opsi arsitektur berikut sesuai kebutuhan proyek Anda:
+
+#### Opsi A: Standar MVC (Disarankan untuk Web Umum)
+
+Struktur klasik Model-View-Controller. Cocok untuk sebagian besar aplikasi web.
 
 ```bash
 layvx buat:mvc
 ```
 
-Perintah ini secara otomatis akan membuat:
+*Membuat folder:* `app/Controllers`, `app/Models`, `views`.
 
-  * Folder `app/Controllers`, `app/Models`, `app/Middleware`.
-  * Folder `views`, `routes`, `public`, dan `database`.
-  * File bootstrap penting: `index.php`, `.htaccess`, dan `routes/web.php`.
-  * File `AppServiceProvider.php` untuk inisialisasi layanan inti.
+#### Opsi B: Action-Domain-Responder (ADR)
 
-> **Catatan:** Jika suatu saat Anda tidak sengaja menghapus folder penting, cukup jalankan perintah ini lagi untuk memulihkannya.
+Pola modern yang memisahkan logika per-endpoint HTTP. Cocok untuk API atau aplikasi dengan logika bisnis yang spesifik per rute.
+
+```bash
+layvx buat:adr
+```
+
+*Membuat folder:* `app/Actions`, `app/Domain`, `app/Responders`, `views`.
+
+#### Opsi C: Domain-Driven Design (DDD)
+
+Untuk aplikasi enterprise dengan logika bisnis yang sangat kompleks.
+
+```bash
+layvx buat:ddd
+```
+
+*Membuat folder:* `app/Domain`, `app/Application`, `app/Infrastructure`.
+
+#### Opsi D: Minimal (Microservices)
+
+Struktur paling dasar tanpa folder tambahan. Cocok untuk *microservice* sederhana atau kerangka belajar.
+
+```bash
+layvx buat:minimal
+```
+
+*Hanya membuat folder dasar:* `routes`, `public`, `database`, dll.
+
+> **Catatan:** Setiap perintah di atas juga akan otomatis membuat file *boilerplate* penting seperti `public/index.php`, `routes/web.php`, dan `app/Providers/AppServiceProvider.php` yang disesuaikan dengan arsitektur pilihan Anda.
 
 ## 3\. Konfigurasi Lingkungan (.env)
 
-LayVX menggunakan file `.env` untuk menyimpan konfigurasi sensitif yang tidak boleh dibagikan ke publik (seperti password database).
+Setelah struktur terbentuk, konfigurasikan koneksi database Anda.
 
-### Membuat File .env
+1.  Salin file `.env` (jika belum ada) atau buat baru di *root* folder.
+2.  Sesuaikan isinya:
 
-Salin file contoh (jika ada) atau buat file baru bernama `.env` di *root* folder proyek Anda.
-
-### Konfigurasi Database
-
-Buka file `.env` dan sesuaikan dengan kredensial database lokal Anda:
+<!-- end list -->
 
 ```ini
 # Application Environment
-# Opsi: 'development' (tampilkan error lengkap) atau 'production' (sembunyikan error)
+# 'development' (Debug mode) atau 'production' (Live)
 APP_ENV=development
 
 # Database Connection
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=nama_database_anda
+DB_DATABASE=nama_db_anda
 DB_USERNAME=root
-DB_PASSWORD=password_anda
+DB_PASSWORD=
 ```
 
-Pastikan Anda telah membuat database kosong di MySQL/MariaDB dengan nama yang sesuai (misal: `nama_database_anda`) sebelum melanjutkan.
+## 4\. Menjalankan Aplikasi
 
-## 4\. Struktur Direktori
-
-Memahami struktur folder LayVX akan membantu Anda bekerja lebih cepat. Berikut adalah peta navigasi proyek Anda:
-
-  * **`app/`**: Jantung aplikasi Anda.
-      * `Commands/`: Berisi perintah CLI kustom (seperti `MakeController`).
-      * `Controllers/`: Tempat logika pengendali request (dibuat otomatis).
-      * `Core/`: Kode inti framework (Kernel, Router, Container). **Jangan ubah isi folder ini kecuali Anda tahu apa yang Anda lakukan.**
-      * `Middleware/`: Filter HTTP (seperti autentikasi).
-      * `Models/`: Class representasi tabel database.
-  * **`config/`**: File konfigurasi aplikasi (misal: `database.php`, `app.php`).
-  * **`database/`**:
-      * `tabel/`: Berisi file migrasi untuk skema database.
-  * **`public/`**: Folder yang dapat diakses publik. Berisi `index.php` (pintu masuk aplikasi) dan aset seperti CSS/JS/Gambar.
-  * **`routes/`**: Definisi URL aplikasi Anda (file `web.php`).
-  * **`storage/`**: Tempat penyimpanan file sementara, seperti cache view yang dikompilasi (`storage/framework/views`).
-  * **`views/`**: File template HTML (View) aplikasi Anda.
-
-## 5\. Menjalankan Aplikasi
-
-Setelah instalasi dan konfigurasi selesai, Anda bisa menjalankan server pengembangan lokal bawaan LayVX:
+Jalankan server pengembangan lokal bawaan LayVX:
 
 ```bash
 layvx serve
 ```
 
-Buka browser dan akses alamat yang muncul (biasanya `http://127.0.0.1:8000`). Jika Anda melihat halaman sambutan LayVX, selamat\! Instalasi Anda berhasil.
+Aplikasi Anda kini dapat diakses di `http://127.0.0.1:8000`.
+
+## 5\. Mengganti Arsitektur (Reset)
+
+Jika Anda salah memilih struktur atau ingin mengubah arsitektur (misal dari MVC ke ADR), Anda **harus menghapus** struktur lama terlebih dahulu.
+
+**Cara Menghapus Struktur Lama:**
+Gunakan perintah penghapusan yang sesuai dengan struktur yang sedang aktif:
+
+  * `layvx buat:hapus_mvc`
+  * `layvx buat:hapus_adr`
+  * `layvx buat:hapus_ddd`
+  * `layvx buat:hapus_minimal`
+
+> **PERINGATAN:** Perintah hapus bersifat destruktif\! Perintah ini akan menghapus folder kode aplikasi (`app/Controllers`, `views`, dll) beserta isinya. Pastikan Anda sudah mem-backup kode Anda sebelum menjalankannya.
 
 -----
 

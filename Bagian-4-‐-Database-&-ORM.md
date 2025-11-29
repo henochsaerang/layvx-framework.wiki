@@ -9,12 +9,13 @@ Pastikan konfigurasi di `.env` sudah benar:
 ```ini
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
-DB_DATABASE=nama_database
+DB_PORT=3306
+DB_DATABASE=nama_database_anda
 DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Framework secara otomatis membuat koneksi singleton yang bisa diakses via `App\Core\App::getContainer()->resolve(PDO::class)` atau melalui helper model.
+Framework secara otomatis membuat koneksi *singleton* yang bisa diakses via `App\Core\App::getContainer()->resolve(PDO::class)` atau melalui helper model.
 
 ## 2\. Migrasi Database (Migrations)
 
@@ -32,9 +33,11 @@ layvx buat:tabel users
 layvx buat:hapus_tabel users
 ```
 
+File migrasi akan dibuat di direktori `database/tabel/`.
+
 ### Schema Builder
 
-Di dalam file migrasi yang terbentuk (di `database/tabel/`), Anda bisa mendefinisikan kolom menggunakan helper `col()` yang intuitif.
+LayVX menyediakan helper `col()` yang intuitif untuk mendefinisikan kolom tabel.
 
 **Contoh Migrasi (`CreateUsersTable`):**
 
@@ -47,7 +50,7 @@ public function up() {
         col('password')->string(255)->notNullable(),
         col('role')->enum(['admin', 'user'])->default('user'),
         col('bio')->text()->nullable(),
-        timestamps(), // Helper untuk created_at & updated_at
+        timestamps(), // Helper otomatis untuk created_at & updated_at
     ]);
 }
 ```
@@ -64,9 +67,11 @@ Perintah ini akan mengeksekusi semua file migrasi yang belum pernah dijalankan s
 
 ## 3\. Model & ORM
 
-Model adalah representasi PHP dari tabel database Anda. Setiap tabel biasanya memiliki satu Model.
+Model adalah representasi PHP dari tabel database Anda.
 
 ### Membuat Model
+
+Gunakan perintah generator untuk membuat class Model baru:
 
 ```bash
 # Membuat Model saja
@@ -76,7 +81,9 @@ layvx buat:model Produk
 layvx buat:model Produk -t
 ```
 
-File model akan dibuat di `app/Models/Produk.php`.
+Secara default, file model akan dibuat di `app/Models/Produk.php`.
+
+> **Catatan Arsitektur:** Jika Anda menggunakan struktur **ADR** atau **DDD**, Anda mungkin perlu memindahkan file Model ini ke folder `app/Domain` secara manual dan menyesuaikan *namespace*-nya.
 
 ### Konfigurasi Model
 
@@ -129,13 +136,11 @@ User::create([
     'password' => password_hash('rahasia', PASSWORD_BCRYPT)
 ]);
 
-// Update data
-$user = User::find(1);
-$user->username = 'henoch_baru';
-$user->save(); // Otomatis melakukan UPDATE
-
-// Atau update via static method
+// Update data via static method
 User::update(1, ['username' => 'henoch_baru']);
+
+// Update banyak data sekaligus
+User::updateWhere('role', 'guest', ['status' => 'inactive']);
 ```
 
 ### Menghapus Data (Delete)
@@ -146,7 +151,7 @@ User::delete(1); // Hapus user dengan ID 1
 
 ## 5\. Relasi Antar Model (Relationships)
 
-Ini adalah fitur unik LayVX. Kami menggunakan istilah **Bahasa Indonesia** untuk mendefinisikan hubungan antar tabel, membuatnya sangat mudah dipahami oleh pengembang lokal.
+Ini adalah fitur unik LayVX. Kami menggunakan istilah **Bahasa Indonesia** untuk mendefinisikan hubungan antar tabel, dan definisinya dilakukan secara statis agar lebih hemat memori.
 
 ### Definisi Relasi
 
@@ -173,26 +178,28 @@ protected static function defineRelationships() {
 ```
 
 **3. Banyak Ke Banyak (Many to Many)**
-Contoh: `Mahasiswa` mengambil banyak `Matakuliah`, dan `Matakuliah` diambil banyak `Mahasiswa`.
+Contoh: `Mahasiswa` mengambil banyak `Matakuliah`.
 
 ```php
 // Di model Mahasiswa.php
 protected static function defineRelationships() {
+    // Parameter ke-3 (nama tabel pivot) opsional jika mengikuti konvensi abjad
     static::BanyakKeBanyak('matakuliah', Matakuliah::class, 'mahasiswa_matakuliah');
 }
 ```
 
 ### Menggunakan Relasi (Eager Loading)
 
-Untuk menghindari masalah N+1 Query, gunakan method `with()`:
+Untuk menghindari masalah N+1 Query (query berulang-ulang dalam loop), gunakan method `with()`:
 
 ```php
-// Ambil semua dosen beserta data mahasiswanya
+// Ambil semua dosen beserta data mahasiswanya dalam satu proses efisien
 $dosen = Dosen::with('mahasiswa')->get();
 
 foreach ($dosen as $d) {
     echo $d->nama;
     // Mengakses relasi yang sudah di-load
+    // Perhatikan: relasi diakses lewat properti relationships
     foreach ($d->relationships['mahasiswa'] as $mhs) {
         echo " - " . $mhs->nama;
     }
